@@ -1,0 +1,6 @@
+{
+  "name": "دوبله — صدای ارزشمند | Persian AI Dubbing Studio",
+  "description": "سامانه جامع، محلی و آفلاین دوبله هوشمند فارسی، تولید گفتار، کلون صدا، میکس و مسترینگ و تولید فیلم دوبله‌شده تحت وب و ویندوز",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

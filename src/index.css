@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "vazirmatn/Vazirmatn-Variable-font-face.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --studio-bg: #edf2f7;
+  --studio-panel: #ffffff;
+  --studio-panel-2: #f1f5f9;
+  --studio-accent: #0d9488;
+  --studio-primary: #0f766e;
+  --studio-text: #334155;
+  --studio-muted: #64748b;
+  --studio-border: #cbd5e1;
+  --studio-font-size: 14px;
+}
+
+.dark {
+  --studio-bg: #0b1423;
+  --studio-panel: #172336;
+  --studio-panel-2: #223249;
+  --studio-accent: #0d9488;
+  --studio-primary: #0f766e;
+  --studio-text: #e2e8f0;
+  --studio-muted: #94a3b8;
+  --studio-border: #2a3c56;
+}
+
+html {
+  font-family: "Vazirmatn", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  font-size: var(--studio-font-size, 14px);
+  direction: rtl;
+}
+
+body {
+  background-color: var(--studio-bg);
+  color: var(--studio-text);
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ltr-box {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+/* Subtle custom scrollbars for studio panels */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.32);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(13, 148, 136, 0.55);
+}
+
+/* Range inputs styled cleanly */
+input[type="range"] {
+  accent-color: var(--studio-accent);
+}
