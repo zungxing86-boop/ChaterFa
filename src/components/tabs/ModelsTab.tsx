@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BookOpen,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AIModelEntry, StudioSettings } from '../../types/studio';
 import { triggerLocalOpenFolder } from '../../utils/localBackend';
+import { downloadStandaloneOfflineGuideHtml } from '../../data/manualGuideData';
 
 interface ModelsTabProps {
   models: AIModelEntry[];
@@ -99,6 +101,17 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                downloadStandaloneOfflineGuideHtml();
+                onLog('success', 'GuideExport', 'فایل وب جامع راهنمای نصب دستی مدل‌ها (Doble_Comprehensive_Guide_FA.html) دانلود شد.');
+              }}
+              className="h-8 px-3 rounded-lg bg-[#f1f5f9] dark:bg-[#223249] border border-[#0d9488]/50 hover:bg-[#0f766e] hover:text-white font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#0d9488]" />
+              راهنمای وب نصب دستی مدل‌ها (HTML)
+            </button>
             <div className="flex items-center gap-1.5">
               <KeyRound className="w-3.5 h-3.5 text-[#0d9488]" />
               <input

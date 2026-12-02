@@ -6,6 +6,7 @@ import {
   VoiceActor,
 } from '../types/studio';
 import { SAMPLE_ASS_SUBTITLE } from '../data/studioDefaults';
+import { buildStandaloneOfflineGuideHtml } from '../data/manualGuideData';
 import { exportDialoguesToASS, exportDialoguesToCSV, exportDialoguesToSRT } from './subtitleEngine';
 
 const START_STUDIO_BAT = `@echo off
@@ -421,6 +422,9 @@ export async function downloadWindowsOfflineStudioZip(
     'Cache/Pip', 'Cache/Temp', 'Cache/PKUSeg', 'Cache/Whisper', 'Tools/FFmpeg/bin',
     'Installers', 'Wheelhouse', 'Logs', 'Backups', 'Documentation',
   ].forEach((d) => root.folder(d));
+
+  // Include standalone offline comprehensive Persian HTML5 web guide
+  root.file('Documentation/Doble_Comprehensive_Guide_FA.html', buildStandaloneOfflineGuideHtml());
 
   const blob = await zip.generateAsync({ type: 'blob' });
   const url = URL.createObjectURL(blob);

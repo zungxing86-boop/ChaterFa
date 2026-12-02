@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
   Copy,
   Download,
+  FileCode2,
   Package,
   Palette,
   RotateCcw,
@@ -20,10 +22,15 @@ import {
   VoiceActor,
 } from '../../types/studio';
 import {
+  DEFAULT_AI_MODELS,
   DEFAULT_SETTINGS,
   ERROR_TROUBLESHOOTING_GUIDE,
   PARAMETER_DOCS,
 } from '../../data/studioDefaults';
+import {
+  downloadStandaloneOfflineGuideHtml,
+  MANUAL_GUIDE_TABS,
+} from '../../data/manualGuideData';
 
 /* ============================================================================
  * 1. Comprehensive Settings, Image Dimensions, Branding & Offline Windows Pack (§35, §36, §41)
@@ -404,12 +411,20 @@ export const SettingsTab: React.FC<{
 };
 
 /* ============================================================================
- * 2. Comprehensive Persian User Guide & 21-Error Troubleshooting Tab (§37 & §38)
+ * 2. Comprehensive Categorized Persian Web Guide & 21-Error Troubleshooting (§37 & §38)
  * ==========================================================================*/
 export const HelpTab: React.FC = () => {
-  const [section, setSection] = useState<'overview' | 'params' | 'errors'>('errors');
+  const [activeTabId, setActiveTabId] = useState<string>('manual_add');
   const [errorQuery, setErrorQuery] = useState('');
+  const [paramQuery, setParamQuery] = useState('');
   const [expandedErr, setExpandedErr] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const handleCopyCode = (key: string, text: string) => {
+    navigator.clipboard.writeText(text).catch(() => {});
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 1800);
+  };
 
   const filteredErrors = useMemo(() => {
     const q = errorQuery.trim().toLowerCase();
@@ -423,105 +438,277 @@ export const HelpTab: React.FC = () => {
     );
   }, [errorQuery]);
 
+  const filteredParams = useMemo(() => {
+    const q = paramQuery.trim().toLowerCase();
+    if (!q) return PARAMETER_DOCS;
+    return PARAMETER_DOCS.filter(
+      (p) =>
+        p.nameEn.toLowerCase().includes(q) ||
+        p.nameFa.toLowerCase().includes(q) ||
+        p.functionFa.toLowerCase().includes(q)
+    );
+  }, [paramQuery]);
+
+  const activeGuideTab = useMemo(
+    () => MANUAL_GUIDE_TABS.find((t) => t.id === activeTabId) || null,
+    [activeTabId]
+  );
+
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-3 flex flex-wrap items-center gap-2 text-xs">
+      {/* Top Banner + Download Standalone Offline Web Guide (HTML) */}
+      <section className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold">
+            مرکز آموزش جامع، نصب دستی مدل‌های دانلودشده و کدهای آماده ویندوز
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            تمام آموزش‌ها در ۹ تب دسته‌بندی شده‌اند؛ همچنین می‌توانید کل این راهنما را به صورت یک فایل وب مستقل آفلاین (<span className="ltr-box">HTML</span>) دانلود و در هر مرورگری بدون اینترنت باز کنید.
+          </p>
+        </div>
         <button
           type="button"
-          onClick={() => setSection('overview')}
-          className={`h-9 px-3.5 rounded-lg font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-            section === 'overview' ? 'bg-[#0f766e] text-white' : 'bg-[#f1f5f9] dark:bg-[#223249]'
+          onClick={downloadStandaloneOfflineGuideHtml}
+          className="h-9 px-4 rounded-lg text-xs font-semibold bg-[#0f766e] hover:bg-[#0d9488] text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <FileCode2 className="w-4 h-4" />
+          <span>دانلود فایل وب راهنمای جامع (HTML آفلاین)</span>
+        </button>
+      </section>
+
+      {/* 9 Categorized Guide Tabs */}
+      <div className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-3 flex flex-wrap items-center gap-1.5 text-xs">
+        {MANUAL_GUIDE_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveTabId(t.id)}
+            className={`h-9 px-3 rounded-lg font-medium transition-colors cursor-pointer ${
+              activeTabId === t.id
+                ? 'bg-[#0f766e] text-white'
+                : 'bg-[#f1f5f9] dark:bg-[#223249] hover:border-[#0d9488]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setActiveTabId('models_checklist')}
+          className={`h-9 px-3 rounded-lg font-medium transition-colors cursor-pointer ${
+            activeTabId === 'models_checklist'
+              ? 'bg-[#0f766e] text-white'
+              : 'bg-[#f1f5f9] dark:bg-[#223249]'
           }`}
         >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>راهنمای نصب، اجرای آفلاین و انتقال</span>
+          ۷. چک‌لیست فایل‌های ۱۲ مدل
         </button>
         <button
           type="button"
-          onClick={() => setSection('params')}
-          className={`h-9 px-3.5 rounded-lg font-medium cursor-pointer ${
-            section === 'params' ? 'bg-[#0f766e] text-white' : 'bg-[#f1f5f9] dark:bg-[#223249]'
+          onClick={() => setActiveTabId('params')}
+          className={`h-9 px-3 rounded-lg font-medium transition-colors cursor-pointer ${
+            activeTabId === 'params'
+              ? 'bg-[#0f766e] text-white'
+              : 'bg-[#f1f5f9] dark:bg-[#223249]'
           }`}
         >
-          مرجع کامل پارامترها ({PARAMETER_DOCS.length})
+          ۸. مرجع پارامترها ({PARAMETER_DOCS.length})
         </button>
         <button
           type="button"
-          onClick={() => setSection('errors')}
-          className={`h-9 px-3.5 rounded-lg font-medium cursor-pointer ${
-            section === 'errors' ? 'bg-[#0f766e] text-white' : 'bg-[#f1f5f9] dark:bg-[#223249]'
+          onClick={() => setActiveTabId('errors')}
+          className={`h-9 px-3 rounded-lg font-medium transition-colors cursor-pointer ${
+            activeTabId === 'errors'
+              ? 'bg-[#0f766e] text-white'
+              : 'bg-[#f1f5f9] dark:bg-[#223249]'
           }`}
         >
-          راهنمای رفع خطاها ({ERROR_TROUBLESHOOTING_GUIDE.length} خطای شناخته‌شده)
+          ۹. رفع خطاها ({ERROR_TROUBLESHOOTING_GUIDE.length})
         </button>
       </div>
 
-      {section === 'overview' && (
-        <section className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-5 space-y-4 text-xs leading-6">
-          <h2 className="text-base font-bold">معماری و راهنمای اجرای کاملاً آفلاین «دوبله — صدای ارزشمند»</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-3.5 rounded-xl bg-[#f1f5f9] dark:bg-[#223249] space-y-2">
-              <h3 className="font-bold text-sm">۱. جریان کامل کار از ورودی تا فیلم نهایی</h3>
-              <p>
-                متن یا زیرنویس (ASS/SRT/VTT) یا صوت/فیلم ← موتورهای هوش مصنوعی (Chatterbox V2.5، Faster-Whisper، Pyannote، Emotion2vec+، ChatterboxVC، DeepFilterNet3، CDX23/TIGER، FFmpeg) ← هسته زمان‌بندی و صف GPU ← میکس و مسترینگ ← خروجی dub.wav و final_video.mkv.
-              </p>
+      {/* Tabs 1..6: Step-by-step tutorials with copyable code blocks */}
+      {activeGuideTab && (
+        <div className="space-y-4">
+          <section className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-4">
+            <div className="flex items-center gap-2 text-[#0f766e] dark:text-[#2dd4bf] text-xs font-semibold">
+              <BookOpen className="w-4 h-4" />
+              <span>{activeGuideTab.shortTitle}</span>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#f1f5f9] dark:bg-[#223249] space-y-2">
-              <h3 className="font-bold text-sm">۲. قابلیت انتقال بین درایو E و F بدون دانلود مجدد</h3>
-              <p>
-                تمام مسیرها نسبی هستند. تمام کش‌های HuggingFace، Torch، Pip، PKUSeg و Temp داخل پوشه <span className="ltr-box">Cache/</span> هدایت می‌شوند و متغیرهای <span className="ltr-box">HF_HUB_OFFLINE=1</span> و <span className="ltr-box">TRANSFORMERS_OFFLINE=1</span> در <span className="ltr-box">Start_Studio.bat</span> تنظیم می‌گردند.
-              </p>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#f1f5f9] dark:bg-[#223249] space-y-2">
-              <h3 className="font-bold text-sm">۳. امنیت و حریم خصوصی محلی (§40)</h3>
-              <p>
-                هیچ فایل صوتی، تصویر، مرجع یا متن شما بدون اجازه به اینترنت ارسال نمی‌شود. سرور محلی فقط روی <span className="ltr-box">127.0.0.1</span> اجرا می‌گردد، از Path Traversal جلوگیری می‌شود و توکن Hugging Face هرگز در لاگ‌ها چاپ نمی‌شود.
-              </p>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#f1f5f9] dark:bg-[#223249] space-y-2">
-              <h3 className="font-bold text-sm">۴. قوانین طلایی GPU (RTX 3060 Ti 8GB)</h3>
-              <p>
-                مقدار <span className="ltr-box">Max Batch Size = 10</span> و <span className="ltr-box">Max GPU Workers = 1</span> مستقل هستند. مدل پایه با <span className="ltr-box">from_local</span> یک‌بار بارگذاری می‌شود و واترمارک Perth با حفظ <span className="ltr-box">Setuptools 80.9.0</span> بدون حذف کار می‌کند.
-              </p>
-            </div>
+            <h3 className="text-base font-bold mt-1">{activeGuideTab.label}</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-6">
+              {activeGuideTab.summary}
+            </p>
+          </section>
+
+          {activeGuideTab.steps.map((step, sIdx) => (
+            <section
+              key={sIdx}
+              className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-4 space-y-3 text-xs leading-6"
+            >
+              <h4 className="text-sm font-bold text-[#0f766e] dark:text-[#2dd4bf]">
+                {step.heading}
+              </h4>
+              <p className="text-slate-700 dark:text-slate-200">{step.body}</p>
+
+              {step.bullets && step.bullets.length > 0 && (
+                <ul className="list-disc pr-5 space-y-1 text-slate-600 dark:text-slate-300">
+                  {step.bullets.map((b, bIdx) => (
+                    <li key={bIdx}>{b}</li>
+                  ))}
+                </ul>
+              )}
+
+              {step.codeBlocks &&
+                step.codeBlocks.map((cb, cIdx) => {
+                  const copyId = `${activeGuideTab.id}_${sIdx}_${cIdx}`;
+                  const isCopied = copiedKey === copyId;
+                  return (
+                    <div
+                      key={copyId}
+                      className="rounded-xl overflow-hidden border border-slate-700 bg-slate-950"
+                    >
+                      <div className="px-3 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-slate-200">
+                        <div className="font-semibold">
+                          {cb.title}{' '}
+                          <span className="ltr-box text-[11px] text-slate-400">({cb.language})</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCode(copyId, cb.code)}
+                          className="h-7 px-2.5 rounded-md bg-[#0f766e] hover:bg-[#0d9488] text-white text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              <span>کپی شد</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>کپی کد</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      {cb.description && (
+                        <div className="px-3 py-2 bg-slate-900/70 border-b border-slate-800 text-[11px] text-slate-300">
+                          {cb.description}
+                        </div>
+                      )}
+                      <pre className="p-3.5 overflow-x-auto ltr-box text-teal-300 text-[12px] leading-6">
+                        <code>{cb.code}</code>
+                      </pre>
+                    </div>
+                  );
+                })}
+
+              {step.tip && (
+                <div className="p-3 rounded-lg bg-[#f1f5f9] dark:bg-[#223249] text-slate-700 dark:text-slate-200">
+                  <strong>نکته کاربردی:</strong> {step.tip}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* Tab 7: Exact 12-Model Folder & Required Files Checklist */}
+      {activeTabId === 'models_checklist' && (
+        <section className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-4 space-y-3 text-xs">
+          <div>
+            <h3 className="text-sm font-bold">چک‌لیست دقیق مسیر و فایل‌های ضروری ۱۲ مدل برای نصب دستی</h3>
+            <p className="text-slate-500 mt-0.5">
+              هر مدلی را که قبلاً دانلود کرده‌اید دقیقاً در مسیر محلی زیر کپی یا با <span className="ltr-box">mklink /J</span> متصل کنید.
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-[#2a3c56]">
+            <table className="w-full text-right">
+              <thead className="bg-[#f1f5f9] dark:bg-[#223249]">
+                <tr>
+                  <th className="p-2.5">نام مدل</th>
+                  <th className="p-2.5">مسیر محلی (نسبی)</th>
+                  <th className="p-2.5">فایل‌های ضروری</th>
+                  <th className="p-2.5">حجم</th>
+                  <th className="p-2.5">راهنمای نصب دستی</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-[#2a3c56] align-top">
+                {DEFAULT_AI_MODELS.map((m) => (
+                  <tr key={m.id}>
+                    <td className="p-2.5 whitespace-nowrap">
+                      <div className="font-bold">{m.nameFa}</div>
+                      <div className="ltr-box text-[11px] text-slate-500">{m.nameEn}</div>
+                    </td>
+                    <td className="p-2.5 ltr-box font-semibold text-[#0f766e] dark:text-[#2dd4bf] whitespace-nowrap">
+                      {m.localPath}
+                    </td>
+                    <td className="p-2.5 ltr-box text-[11px] space-y-0.5">
+                      {m.requiredFiles.map((f) => (
+                        <div key={f}>{f}</div>
+                      ))}
+                    </td>
+                    <td className="p-2.5 ltr-box tabular-nums whitespace-nowrap">{m.downloadSize}</td>
+                    <td className="p-2.5 leading-5">{m.manualGuideFa}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       )}
 
-      {section === 'params' && (
-        <section className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-4 overflow-x-auto">
-          <table className="w-full text-xs text-right">
-            <thead className="bg-[#f1f5f9] dark:bg-[#223249]">
-              <tr>
-                <th className="p-2.5">پارامتر (فارسی / انگلیسی)</th>
-                <th className="p-2.5">مقدار و محدوده</th>
-                <th className="p-2.5">عملکرد</th>
-                <th className="p-2.5">اثر افزایش / کاهش</th>
-                <th className="p-2.5">کاربرد دوبله و خطای رایج</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-[#2a3c56]">
-              {PARAMETER_DOCS.map((p) => (
-                <tr key={p.nameEn} className="align-top">
-                  <td className="p-2.5 whitespace-nowrap">
-                    <div className="font-bold">{p.nameFa}</div>
-                    <div className="ltr-box text-[11px] text-[#0f766e] dark:text-[#2dd4bf]">{p.nameEn}</div>
-                  </td>
-                  <td className="p-2.5 ltr-box tabular-nums whitespace-nowrap">{p.defaultRange}</td>
-                  <td className="p-2.5 leading-5">{p.functionFa}</td>
-                  <td className="p-2.5 leading-5">{p.increaseDecreaseFa}</td>
-                  <td className="p-2.5 leading-5">
-                    <div>{p.dubbingUseFa}</div>
-                    <div className="text-amber-700 dark:text-amber-300 mt-1">خطا: {p.commonErrorFa}</div>
-                  </td>
+      {/* Tab 8: Searchable Parameters Reference */}
+      {activeTabId === 'params' && (
+        <section className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-4 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">مرجع کامل پارامترهای تولید گفتار، زیرنویس و مسترینگ</h3>
+            <div className="relative w-72">
+              <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-slate-400" />
+              <input
+                type="text"
+                value={paramQuery}
+                onChange={(e) => setParamQuery(e.target.value)}
+                placeholder="جستجوی پارامتر (مثل Exaggeration، LUFS)..."
+                className="w-full h-8 pr-8 pl-2.5 rounded-lg bg-[#f1f5f9] dark:bg-[#223249] border border-slate-300 dark:border-[#2a3c56]"
+              />
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-right">
+              <thead className="bg-[#f1f5f9] dark:bg-[#223249]">
+                <tr>
+                  <th className="p-2.5">پارامتر (فارسی / انگلیسی)</th>
+                  <th className="p-2.5">مقدار و محدوده</th>
+                  <th className="p-2.5">عملکرد</th>
+                  <th className="p-2.5">اثر افزایش / کاهش</th>
+                  <th className="p-2.5">کاربرد دوبله و خطای رایج</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-[#2a3c56]">
+                {filteredParams.map((p) => (
+                  <tr key={p.nameEn} className="align-top">
+                    <td className="p-2.5 whitespace-nowrap">
+                      <div className="font-bold">{p.nameFa}</div>
+                      <div className="ltr-box text-[11px] text-[#0f766e] dark:text-[#2dd4bf]">{p.nameEn}</div>
+                    </td>
+                    <td className="p-2.5 ltr-box tabular-nums whitespace-nowrap">{p.defaultRange}</td>
+                    <td className="p-2.5 leading-5">{p.functionFa}</td>
+                    <td className="p-2.5 leading-5">{p.increaseDecreaseFa}</td>
+                    <td className="p-2.5 leading-5">
+                      <div>{p.dubbingUseFa}</div>
+                      <div className="text-amber-700 dark:text-amber-300 mt-1">خطا: {p.commonErrorFa}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
-      {section === 'errors' && (
+      {/* Tab 9: Searchable 21-Error Troubleshooting */}
+      {activeTabId === 'errors' && (
         <section className="rounded-xl bg-white dark:bg-[#172336] border border-slate-200 dark:border-[#2a3c56] p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold">راهنمای رفع خطاهای عملیاتی ({filteredErrors.length} مورد)</h3>
@@ -540,6 +727,7 @@ export const HelpTab: React.FC = () => {
           <div className="divide-y divide-slate-200 dark:divide-[#2a3c56]">
             {filteredErrors.map((err) => {
               const isOpen = expandedErr === err.code;
+              const copyId = `err_${err.code}`;
               return (
                 <div key={err.code} className="py-2.5 space-y-2">
                   <button
@@ -582,10 +770,11 @@ export const HelpTab: React.FC = () => {
                           <code className="overflow-x-auto">{err.cmdFix}</code>
                           <button
                             type="button"
-                            onClick={() => navigator.clipboard.writeText(err.cmdFix || '').catch(() => {})}
+                            onClick={() => handleCopyCode(copyId, err.cmdFix || '')}
                             className="px-2 py-1 rounded bg-slate-800 text-white shrink-0 inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <Copy className="w-3 h-3" /> کپی دستور
+                            {copiedKey === copyId ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                            <span>{copiedKey === copyId ? 'کپی شد' : 'کپی دستور'}</span>
                           </button>
                         </div>
                       )}
