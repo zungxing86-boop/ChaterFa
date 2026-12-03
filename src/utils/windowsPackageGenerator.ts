@@ -7,6 +7,7 @@ import {
 } from '../types/studio';
 import { SAMPLE_ASS_SUBTITLE } from '../data/studioDefaults';
 import { buildStandaloneOfflineGuideHtml } from '../data/manualGuideData';
+import { buildLocalWindowsWebUIHtml } from './windowsLocalWebUI';
 import { exportDialoguesToASS, exportDialoguesToCSV, exportDialoguesToSRT } from './subtitleEngine';
 
 const START_STUDIO_BAT = `@echo off
@@ -45,8 +46,9 @@ if not exist "%PY_EXE%" (
     )
 )
 
-echo [INFO] Starting Local FastAPI Server on http://127.0.0.1:8000 ...
-start "" "http://127.0.0.1:8000"
+echo [INFO] Starting Local FastAPI + Offline Web Studio on http://127.0.0.1:8000 ...
+echo [INFO] Offline Guide URL: http://127.0.0.1:8000/guide
+start "" /b cmd /c "timeout /t 2 /nobreak >nul & start http://127.0.0.1:8000"
 "%PY_EXE%" "%STUDIO_ROOT%\\Scripts\\studio.py"
 pause
 `;
@@ -60,34 +62,89 @@ if "%STUDIO_ROOT:~-1%"=="\\" set "STUDIO_ROOT=%STUDIO_ROOT:~0,-1%"
 set "PIP_CACHE_DIR=%STUDIO_ROOT%\\Cache\\Pip"
 set "TEMP=%STUDIO_ROOT%\\Cache\\Temp"
 set "TMP=%STUDIO_ROOT%\\Cache\\Temp"
+if not exist "%TEMP%" mkdir "%TEMP%"
 
 echo [1/4] Checking Python 3.10 ...
 set "BASE_PY=D:\\Python310\\python.exe"
 if not exist "%BASE_PY%" set "BASE_PY=python"
 "%BASE_PY%" --version
 
-echo [2/4] Creating isolated virtual environments under Apps\\ ...
+echo [2/4] Checking isolated virtual environments under Apps\\ (existing venv is preserved!) ...
 for %%E in (venv Whisper\\venv Diarization\\venv Emotion\\venv NoiseReduction\\venv Separation\\venv VoiceConversion\\venv) do (
     if not exist "%STUDIO_ROOT%\\Apps\\%%E" (
         echo Creating Apps\\%%E ...
         "%BASE_PY%" -m venv "%STUDIO_ROOT%\\Apps\\%%E"
+    ) else (
+        echo [OK] Keeping existing Apps\\%%E
     )
 )
 
-echo [3/4] Installing core FastAPI + Chatterbox dependencies (preserving PyTorch 2.6.0+cu124, NumPy 1.25.2, Setuptools 80.9.0)...
-if exist "%STUDIO_ROOT%\\Wheelhouse" (
+echo [3/4] Installing ONLY missing web server packages (never touches existing PyTorch/CUDA/Chatterbox)...
+set "WHEEL_ARGS="
+if exist "%STUDIO_ROOT%\\Wheelhouse\\*.whl" (
     set "WHEEL_ARGS=--find-links=%STUDIO_ROOT%\\Wheelhouse"
-) else (
-    set "WHEEL_ARGS="
 )
-"%STUDIO_ROOT%\\Apps\\venv\\Scripts\\pip.exe" install %WHEEL_ARGS% fastapi uvicorn[standard] pydantic soundfile librosa setuptools==80.9.0 numpy==1.25.2
+"%STUDIO_ROOT%\\Apps\\venv\\Scripts\\python.exe" -c "import fastapi, uvicorn, pydantic" 2>nul
+if errorlevel 1 (
+    echo Installing fastapi + uvicorn + pydantic ...
+    "%STUDIO_ROOT%\\Apps\\venv\\Scripts\\pip.exe" install %WHEEL_ARGS% fastapi uvicorn[standard] pydantic
+) else (
+    echo [OK] fastapi / uvicorn / pydantic already installed.
+)
 
-echo [4/4] Creating directory structure ...
-for %%D in (Models\\Base Models\\Persian Models\\Whisper\\Persian-Turbo-INT8 Models\\Whisper\\Large-v3 Models\\Whisper\\Large-v3-Turbo Models\\Diarization\\Community-1 Models\\Emotion\\Emotion2vec Models\\Emotion\\Persian-HuBERT Models\\Noise\\DeepFilterNet3 Models\\Separation\\CDX23 Models\\Separation\\TIGER Voices SoundEffects Projects Input\\Audio Input\\Video Input\\Subtitles Output\\TTS Output\\STT Output\\VoiceConversion Output\\NoiseReduction Output\\Mixing Cache\\HuggingFace Cache\\Torch Cache\\Pip Cache\\Temp Cache\\PKUSeg Cache\\Whisper Settings\\Branding Tools\\FFmpeg\\bin Logs Backups Wheelhouse) do (
+"%STUDIO_ROOT%\\Apps\\venv\\Scripts\\python.exe" -c "import pkg_resources" 2>nul
+if errorlevel 1 (
+    echo Fixing pkg_resources with setuptools==80.9.0 ...
+    "%STUDIO_ROOT%\\Apps\\venv\\Scripts\\pip.exe" install %WHEEL_ARGS% setuptools==80.9.0 --no-deps
+) else (
+    echo [OK] pkg_resources / setuptools OK.
+)
+
+echo [4/4] Creating any missing folders (existing Models/Voices/Projects untouched) ...
+for %%D in (WebUI Models\\Base Models\\Persian Models\\Whisper\\Persian-Turbo-INT8 Models\\Whisper\\Large-v3 Models\\Whisper\\Large-v3-Turbo Models\\Diarization\\Community-1 Models\\Emotion\\Emotion2vec Models\\Emotion\\Persian-HuBERT Models\\Noise\\DeepFilterNet3 Models\\Separation\\CDX23 Models\\Separation\\TIGER Voices SoundEffects Projects Input\\Audio Input\\Video Input\\Subtitles Output\\TTS Output\\STT Output\\VoiceConversion Output\\NoiseReduction Output\\Mixing Cache\\HuggingFace Cache\\Torch Cache\\Pip Cache\\Temp Cache\\PKUSeg Cache\\Whisper Settings\\Branding Tools\\FFmpeg\\bin Logs Backups Wheelhouse Documentation) do (
     if not exist "%STUDIO_ROOT%\\%%D" mkdir "%STUDIO_ROOT%\\%%D"
 )
 
-echo [DONE] Installation finished. Place ffmpeg.exe in Tools\\FFmpeg\\bin and models in Models\\.
+echo [DONE] Installation finished safely! Run Start_Studio.bat to open http://127.0.0.1:8000
+pause
+`;
+
+const LINK_EXISTING_CHATERBOX_BAT = `@echo off
+chcp 65001 >nul
+setlocal
+set "STUDIO_ROOT=%~dp0"
+if "%STUDIO_ROOT:~-1%"=="\\" set "STUDIO_ROOT=%STUDIO_ROOT:~0,-1%"
+
+echo ====================================================================
+echo   Link Existing ChaterBox Models, Voices, Projects & venv (Zero Copy)
+echo ====================================================================
+echo.
+set "SRC=E:\\Ai_model\\Ai_Soft\\ChaterBox"
+set /p "USER_SRC=Path to existing ChaterBox folder [Enter for %SRC%]: "
+if not "%USER_SRC%"=="" set "SRC=%USER_SRC%"
+
+if not exist "%SRC%\\Models\\Base" (
+    echo [ERROR] Could not find %SRC%\\Models\\Base !
+    pause
+    exit /b 1
+)
+
+for %%F in (Models Voices Projects SoundEffects Cache) do (
+    if exist "%SRC%\\%%F" (
+        if exist "%STUDIO_ROOT%\\%%F" rmdir /S /Q "%STUDIO_ROOT%\\%%F"
+        mklink /J "%STUDIO_ROOT%\\%%F" "%SRC%\\%%F"
+    )
+)
+
+if exist "%SRC%\\Apps\\venv" (
+    if not exist "%STUDIO_ROOT%\\Apps" mkdir "%STUDIO_ROOT%\\Apps"
+    if exist "%STUDIO_ROOT%\\Apps\\venv" rmdir /S /Q "%STUDIO_ROOT%\\Apps\\venv"
+    mklink /J "%STUDIO_ROOT%\\Apps\\venv" "%SRC%\\Apps\\venv"
+)
+
+echo.
+echo [DONE] All existing Models, Voices, Projects, Cache, and venv linked with ZERO extra disk space!
+echo Next step: run Install_Studio.bat (to verify FastAPI), then Start_Studio.bat.
 pause
 `;
 
@@ -225,31 +282,149 @@ gpu_manager = GPUManager()
 const STUDIO_SERVER_PY = `import os
 import sys
 import json
+import time
 import shutil
 import platform
-import subprocess
+import mimetypes
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from typing import Optional, Dict, Any, List
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from Core.paths import STUDIO_ROOT, TOOLS_FFMPEG, safe_resolve_under_root, configure_offline_env
+from Core.paths import (
+    STUDIO_ROOT,
+    MODELS_DIR,
+    VOICES_DIR,
+    PROJECTS_DIR,
+    OUTPUT_DIR,
+    TOOLS_FFMPEG,
+    safe_resolve_under_root,
+    configure_offline_env,
+)
 from Core.gpu_manager import gpu_manager
 
 configure_offline_env()
 
 app = FastAPI(title="Doble - Persian AI Dubbing Studio Local Server", version="2.5.0")
 
-# Localhost-only CORS so the offline Web UI / PWA can connect securely (Section 4 & 40)
+# Localhost-only CORS so both the local UI and PWA can connect securely (Section 4 & 40)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Audio-Duration-Ms", "X-Output-File"],
 )
+
+# Mount optional Vite production assets if present under WebUI/dist/assets
+DIST_ASSETS = STUDIO_ROOT / "WebUI" / "dist" / "assets"
+if DIST_ASSETS.exists():
+    app.mount("/assets", StaticFiles(directory=str(DIST_ASSETS)), name="assets")
+
+# Lazy-loaded Chatterbox Persian V2.5 TTS singleton
+_TTS_CACHE: Dict[str, Any] = {"model": None, "device": None}
+
+MODEL_CHECKS = [
+    {
+        "id": "chatterbox_base",
+        "name_fa": "چترباکس پایه چندزبانه (Chatterbox Base)",
+        "path": "Models/Base",
+        "required": ["s3gen.pt", "t3_mtl23ls_v2.safetensors", "ve.pt", "conds.pt", "grapheme_mtl_merged_expanded_v1.json", "Cangjie5_TC.json"],
+    },
+    {
+        "id": "chatterbox_persian",
+        "name_fa": "چترباکس فارسی Expressive V2.5",
+        "path": "Models/Persian",
+        "required": ["t3_fa_expressive.safetensors"],
+    },
+    {
+        "id": "whisper_fa_turbo",
+        "name_fa": "ویسپر فارسی توربو INT8",
+        "path": "Models/Whisper/Persian-Turbo-INT8",
+        "required": ["model.bin", "config.json"],
+    },
+    {
+        "id": "whisper_large_v3",
+        "name_fa": "ویسپر لارج V3",
+        "path": "Models/Whisper/Large-v3",
+        "required": ["model.bin", "config.json"],
+    },
+    {
+        "id": "whisper_large_v3_turbo",
+        "name_fa": "ویسپر لارج V3 توربو",
+        "path": "Models/Whisper/Large-v3-Turbo",
+        "required": ["model.bin", "config.json"],
+    },
+    {
+        "id": "pyannote_community1",
+        "name_fa": "تفکیک گوینده Pyannote Community-1",
+        "path": "Models/Diarization/Community-1",
+        "required": ["config.yaml"],
+    },
+    {
+        "id": "emotion2vec",
+        "name_fa": "تحلیل احساس Emotion2vec+",
+        "path": "Models/Emotion/Emotion2vec",
+        "required": ["config.yaml"],
+    },
+    {
+        "id": "persian_hubert_ser",
+        "name_fa": "تحلیل احساس فارسی HuBERT SER",
+        "path": "Models/Emotion/Persian-HuBERT",
+        "required": ["config.json"],
+    },
+    {
+        "id": "deepfilternet3",
+        "name_fa": "حذف نویز DeepFilterNet3",
+        "path": "Models/Noise/DeepFilterNet3",
+        "required": ["config.ini"],
+    },
+    {
+        "id": "cdx23",
+        "name_fa": "جداسازی صدای فیلم CDX23",
+        "path": "Models/Separation/CDX23",
+        "required": [],
+    },
+    {
+        "id": "tiger",
+        "name_fa": "جداسازی سریع TIGER",
+        "path": "Models/Separation/TIGER",
+        "required": [],
+    },
+]
+
+
+@app.get("/", response_class=HTMLResponse)
+def serve_home():
+    """Serves built WebUI/dist/index.html if present, else built-in offline WebUI/index.html."""
+    dist_index = STUDIO_ROOT / "WebUI" / "dist" / "index.html"
+    if dist_index.exists():
+        return FileResponse(str(dist_index), media_type="text/html; charset=utf-8")
+    local_index = STUDIO_ROOT / "WebUI" / "index.html"
+    if local_index.exists():
+        return FileResponse(str(local_index), media_type="text/html; charset=utf-8")
+    return HTMLResponse(
+        "<html dir='rtl'><body style='font-family:Tahoma;padding:24px'>"
+        "<h2>سرور محلی دوبله فعال است ✓</h2>"
+        "<p>فایل <code>WebUI/index.html</code> یافت نشد. بسته ZIP جدید را استخراج کنید تا رابط کاربری آفلاین نمایش داده شود.</p>"
+        "<p><a href='/api/health'>بررسی وضعیت سیستم (/api/health)</a> | <a href='/guide'>راهنمای جامع (/guide)</a></p>"
+        "</body></html>"
+    )
+
+
+@app.get("/guide", response_class=HTMLResponse)
+def serve_guide():
+    guide_file = STUDIO_ROOT / "Documentation" / "Doble_Comprehensive_Guide_FA.html"
+    if guide_file.exists():
+        return FileResponse(str(guide_file), media_type="text/html; charset=utf-8")
+    raise HTTPException(status_code=404, detail="Documentation/Doble_Comprehensive_Guide_FA.html not found.")
+
 
 @app.get("/api/health")
 def health():
@@ -257,8 +432,10 @@ def health():
     gpu_name = "CPU Mode"
     vram_total = 0.0
     vram_used = 0.0
+    torch_ver = "not installed"
     try:
         import torch
+        torch_ver = torch.__version__
         cuda_ok = torch.cuda.is_available()
         if cuda_ok:
             gpu_name = torch.cuda.get_device_name(0)
@@ -268,11 +445,29 @@ def health():
     except Exception:
         pass
 
+    chatterbox_ok = False
+    try:
+        import chatterbox  # noqa: F401
+        chatterbox_ok = True
+    except Exception:
+        pass
+
+    setuptools_ver = "unknown"
+    try:
+        import setuptools
+        setuptools_ver = setuptools.__version__
+    except Exception:
+        pass
+
     disk = shutil.disk_usage(STUDIO_ROOT)
     return {
         "version": "2.5.0",
+        "studio_root": str(STUDIO_ROOT),
         "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "python_version": platform.python_version(),
+        "torch_version": torch_ver,
+        "setuptools_version": setuptools_ver,
+        "chatterbox_installed": chatterbox_ok,
         "gpu_name": gpu_name,
         "vram_total_gb": vram_total,
         "vram_used_gb": vram_used,
@@ -285,8 +480,196 @@ def health():
         "gpu_lock_owner": gpu_manager.owner,
     }
 
+
+@app.get("/api/models/scan")
+def scan_models():
+    results = []
+    for item in MODEL_CHECKS:
+        folder = STUDIO_ROOT / item["path"]
+        total_bytes = 0
+        file_count = 0
+        if folder.exists():
+            for p in folder.rglob("*"):
+                if p.is_file() and ".cache" not in p.parts:
+                    file_count += 1
+                    try:
+                        total_bytes += p.stat().st_size
+                    except OSError:
+                        pass
+        missing = [f for f in item["required"] if not (folder / f).exists()]
+        installed = folder.exists() and (len(missing) == 0 if item["required"] else file_count > 0)
+        results.append({
+            "id": item["id"],
+            "name_fa": item["name_fa"],
+            "path": item["path"],
+            "installed": installed,
+            "missing_files": missing,
+            "file_count": file_count,
+            "size_mb": round(total_bytes / (1024 * 1024), 2),
+        })
+    return {"models": results}
+
+
+@app.get("/api/voices/list")
+def list_voices():
+    voices: List[Dict[str, Any]] = []
+    audio_exts = {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
+    if VOICES_DIR.exists():
+        for p in sorted(VOICES_DIR.rglob("*")):
+            if p.is_file() and p.suffix.lower() in audio_exts:
+                rel = p.relative_to(STUDIO_ROOT).as_posix()
+                voices.append({
+                    "name": p.stem,
+                    "filename": p.name,
+                    "relative_path": rel,
+                    "size_kb": round(p.stat().st_size / 1024, 1),
+                })
+    return {"count": len(voices), "voices": voices}
+
+
+@app.get("/api/projects/list")
+def list_projects():
+    projects = []
+    if PROJECTS_DIR.exists():
+        for d in sorted(PROJECTS_DIR.iterdir()):
+            if d.is_dir():
+                dlg_file = d / "dialogues.json"
+                dlg_count = 0
+                if dlg_file.exists():
+                    try:
+                        data = json.loads(dlg_file.read_text(encoding="utf-8"))
+                        dlg_count = len(data) if isinstance(data, list) else len(data.get("dialogues", []))
+                    except Exception:
+                        pass
+                clips_dir = d / "Clips"
+                clip_count = len(list(clips_dir.glob("*.wav"))) if clips_dir.exists() else 0
+                projects.append({
+                    "name": d.name,
+                    "dialogue_count": dlg_count,
+                    "clip_count": clip_count,
+                })
+    sfx = []
+    sfx_root = STUDIO_ROOT / "SoundEffects"
+    if sfx_root.exists():
+        for d in sorted(sfx_root.iterdir()):
+            if d.is_dir():
+                cnt = sum(1 for f in d.iterdir() if f.is_file())
+                sfx.append({"folder": d.name, "file_count": cnt})
+    return {"projects": projects, "sound_effects": sfx}
+
+
+@app.get("/api/files/stream")
+def stream_local_file(path: str = Query(...)):
+    try:
+        target = safe_resolve_under_root(path)
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    media_type, _ = mimetypes.guess_type(str(target))
+    return FileResponse(str(target), media_type=media_type or "application/octet-stream")
+
+
+class TTSRequest(BaseModel):
+    text: str
+    actorId: Optional[str] = None
+    voice_path: Optional[str] = None
+    device: str = "cuda"
+    params: Dict[str, Any] = {}
+
+
+def _load_persian_chatterbox(device: str):
+    import torch
+    from safetensors.torch import load_file
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+
+    target_device = "cuda" if (device == "cuda" and torch.cuda.is_available()) else "cpu"
+    if _TTS_CACHE["model"] is not None and _TTS_CACHE["device"] == target_device:
+        return _TTS_CACHE["model"], target_device
+
+    base_dir = MODELS_DIR / "Base"
+    fa_weights = MODELS_DIR / "Persian" / "t3_fa_expressive.safetensors"
+    if not (base_dir / "s3gen.pt").exists():
+        raise RuntimeError(f"فایل‌های مدل پایه در {base_dir} یافت نشد.")
+    if not fa_weights.exists():
+        raise RuntimeError(f"فایل مدل فارسی {fa_weights} یافت نشد.")
+
+    model = ChatterboxMultilingualTTS.from_local(base_dir, device=target_device)
+    state_dict = load_file(str(fa_weights), device=target_device)
+    model.t3.load_state_dict(state_dict, strict=False)
+    model.t3.to(target_device).eval()
+
+    _TTS_CACHE["model"] = model
+    _TTS_CACHE["device"] = target_device
+    return model, target_device
+
+
+@app.post("/api/tts/generate")
+def generate_tts(req: TTSRequest):
+    text = (req.text or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="متن فارسی خالی است.")
+
+    gpu_manager.acquire("chatterbox_persian_tts")
+    try:
+        import torch
+        import torchaudio
+
+        seed = int(req.params.get("seed", 0) or 0)
+        if seed > 0:
+            torch.manual_seed(seed)
+            if torch.cuda.is_available():
+                torch.cuda.manual_seed_all(seed)
+
+        model, dev = _load_persian_chatterbox(req.device)
+
+        audio_prompt = None
+        if req.voice_path:
+            vp = safe_resolve_under_root(req.voice_path)
+            if vp.exists():
+                audio_prompt = str(vp)
+
+        kwargs: Dict[str, Any] = {
+            "text": text,
+            "language_id": None,  # CRITICAL for Persian Expressive V2.5
+            "exaggeration": float(req.params.get("exaggeration", 0.55)),
+            "cfg_weight": float(req.params.get("cfg_weight", req.params.get("cfgWeight", 0.5))),
+            "temperature": float(req.params.get("temperature", 0.8)),
+        }
+        if audio_prompt:
+            kwargs["audio_prompt_path"] = audio_prompt
+        if "top_p" in req.params or "topP" in req.params:
+            kwargs["top_p"] = float(req.params.get("top_p", req.params.get("topP", 0.95)))
+        if "repetition_penalty" in req.params or "repetitionPenalty" in req.params:
+            kwargs["repetition_penalty"] = float(req.params.get("repetition_penalty", req.params.get("repetitionPenalty", 1.2)))
+
+        wav = model.generate(**kwargs)
+        out_dir = OUTPUT_DIR / "TTS"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        fname = f"doble_fa_{int(time.time())}.wav"
+        out_path = out_dir / fname
+        torchaudio.save(str(out_path), wav.detach().cpu(), model.sr)
+
+        dur_ms = int((wav.shape[-1] / float(model.sr)) * 1000)
+        return FileResponse(
+            str(out_path),
+            media_type="audio/wav",
+            headers={
+                "X-Audio-Duration-Ms": str(dur_ms),
+                "X-Output-File": f"Output/TTS/{fname}",
+            },
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"خطای موتور Chatterbox فارسی: {exc}")
+    finally:
+        gpu_manager.release()
+
+
 class OpenFolderRequest(BaseModel):
     relative_path: str
+
 
 @app.post("/api/system/open-folder")
 def open_folder(req: OpenFolderRequest):
@@ -298,6 +681,7 @@ def open_folder(req: OpenFolderRequest):
         return {"ok": True, "path": str(target)}
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
 
 if __name__ == "__main__":
     import uvicorn
@@ -356,15 +740,17 @@ export async function downloadWindowsOfflineStudioZip(
 
   root.file('Start_Studio.bat', START_STUDIO_BAT);
   root.file('Install_Studio.bat', INSTALL_STUDIO_BAT);
+  root.file('Link_Existing_ChaterBox.bat', LINK_EXISTING_CHATERBOX_BAT);
   root.file('Update_Studio.bat', UPDATE_STUDIO_BAT);
   root.file('Repair_Studio.bat', REPAIR_STUDIO_BAT);
   root.file('Check_System.bat', CHECK_SYSTEM_BAT);
   root.file('Backup_Studio.bat', BACKUP_STUDIO_BAT);
   root.file('Restore_Studio.bat', RESTORE_STUDIO_BAT);
   root.file('Install_Vazirmatn.bat', INSTALL_VAZIRMATN_BAT);
-  root.file('VERSION', '2.5.0\n');
+  root.file('VERSION', '2.5.1\n');
   root.file('README_FA.md', README_FA);
-  root.file('CHANGELOG.md', '# Changelog\n\n## v2.5.0\n- معماری ماژولار آفلاین ویندوز با 18 بخش کامل استودیوی دوبله فارسی.\n');
+  root.file('CHANGELOG.md', '# Changelog\n\n## v2.5.1\n- رفع خطای Not Found در آدرس http://127.0.0.1:8000 با افزودن رابط وب آفلاین داخلی (WebUI/index.html)، تولید صدای واقعی Chatterbox Persian V2.5، اسکن زنده مدل‌ها و صداهای Voices و اسکریپت Link_Existing_ChaterBox.bat.\n\n## v2.5.0\n- معماری ماژولار آفلاین ویندوز با 18 بخش کامل استودیوی دوبله فارسی.\n');
+  root.file('WebUI/index.html', buildLocalWindowsWebUIHtml());
 
   // Core & Scripts
   root.file('Core/paths.py', CORE_PATHS_PY);

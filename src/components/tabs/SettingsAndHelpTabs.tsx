@@ -414,7 +414,7 @@ export const SettingsTab: React.FC<{
  * 2. Comprehensive Categorized Persian Web Guide & 21-Error Troubleshooting (§37 & §38)
  * ==========================================================================*/
 export const HelpTab: React.FC = () => {
-  const [activeTabId, setActiveTabId] = useState<string>('manual_add');
+  const [activeTabId, setActiveTabId] = useState<string>(MANUAL_GUIDE_TABS[0].id);
   const [errorQuery, setErrorQuery] = useState('');
   const [paramQuery, setParamQuery] = useState('');
   const [expandedErr, setExpandedErr] = useState<string | null>(null);

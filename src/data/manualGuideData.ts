@@ -29,6 +29,66 @@ export interface GuideCategoryTab {
 
 export const MANUAL_GUIDE_TABS: GuideCategoryTab[] = [
   {
+    id: 'your_chaterbox',
+    label: '۰. فایل‌های موجود شما و رفع Not Found',
+    shortTitle: 'تحلیل E:\\Ai_model\\Ai_Soft\\ChaterBox و رفع خطای Not Found',
+    summary:
+      'تحلیل دقیق فایل‌های موجود شما در E:\\Ai_model\\Ai_Soft\\ChaterBox، علت نمایش خطای {"detail":"Not Found"} در آدرس http://127.0.0.1:8000 و روش اتصال مستقیم بدون دانلود مجدد.',
+    steps: [
+      {
+        heading: '۱) علت دقیق خطای {"detail":"Not Found"} و رفع کامل آن',
+        body: 'در نسخه اولیه فایل Scripts\\studio.py فقط مسیر API (/api/health) تعریف شده بود و مسیر اصلی صفحه (/) و رابط وب WebUI/index.html وجود نداشت؛ بنابراین وقتی Start_Studio.bat آدرس http://127.0.0.1:8000 را باز می‌کرد، FastAPI پاسخ {"detail":"Not Found"} برمی‌گرداند. در نسخه جدید بسته ZIP ویندوز (v2.5.1) این مشکل کاملاً برطرف شده و با اجرای Start_Studio.bat صفحه کامل استودیوی فارسی آفلاین به همراه موتور واقعی Chatterbox Persian V2.5، اسکن زنده مدل‌ها و پخش بانک صدای Voices بالا می‌آید.',
+        bullets: [
+          'مسیر http://127.0.0.1:8000 اکنون فایل WebUI/index.html (یا WebUI/dist/index.html در صورت بیلد React) را باز می‌کند.',
+          'مسیر http://127.0.0.1:8000/guide فایل راهنمای جامع آفلاین را مستقیم در مرورگر نشان می‌دهد.',
+          'فایل Start_Studio.bat اکنون ۲ ثانیه صبر می‌کند تا سرور بالا بیاید و بعد مرورگر را باز می‌کند.',
+          'فایل Install_Studio.bat جدید دیگر به PyTorch/CUDA و Chatterbox نصب‌شده در Apps\\venv دست نمی‌زند و فقط در صورت نبود fastapi/uvicorn آن‌ها را نصب می‌کند.',
+        ],
+      },
+      {
+        heading: '۲) وضعیت دقیق فایل‌هایی که هم‌اکنون در E:\\Ai_model\\Ai_Soft\\ChaterBox دارید',
+        body: 'بر اساس لیست فایل‌های شما (all.txt)، بخش اصلی و سنگین استودیو (مدل پایه + مدل فارسی + محیط مجازی پایتون + کش PKUSeg + بانک صدای دوبلرها + پروژه Film01) همین الان ۱۰۰٪ کامل و آماده استفاده است و نیازی به دانلود مجدد ندارید:',
+        bullets: [
+          '✅ Models\\Base\\ — کاملاً آماده (۶ فایل کامل: s3gen.pt 1GB، t3_mtl23ls_v2.safetensors 2.1GB، ve.pt، conds.pt، grapheme_mtl_merged_expanded_v1.json، Cangjie5_TC.json)',
+          '✅ Models\\Persian\\ — کاملاً آماده (t3_fa_expressive.safetensors 2.1GB + persian_tts_engine.py)',
+          '✅ Apps\\venv\\ — محیط پایتون 3.10 با PyTorch/Chatterbox نصب‌شده (نیاز به نصب مجدد PyTorch نیست)',
+          '✅ Cache\\PKUSeg\\spacy_ontonotes\\ — کاملاً دانلودشده و آماده کار آفلاین',
+          '✅ Voices\\ — بیش از ۲۵ نمونه صدای دوبلر فارسی (حسین نصیری، سعید شیخ زاده، زهرا علیزاده، شهرام ایرانمنش، علی علیزاده، محمدرضا پورعزیز، مهدی آقابیگی، مهدی سلطانی، Actor01..06 و ...)',
+          '✅ Projects\\Film01\\ — پروژه موجود شامل dialogues.json و کلیپ‌های Clips\\',
+          '✅ Settings\\Branding\\ و Settings\\Portraits\\ و SoundEffects\\ (۱۴ پوشه افکت) — کاملاً آماده',
+          '⚠️ پوشه‌های خالی (اختیاری برای مراحل بعدی): Models\\Whisper\\، Models\\VoiceConversion\\ و پوشه‌های Diarization/Emotion/Noise/Separation هنوز مدلی ندارند.',
+          '🧹 پوشه اضافه قابل حذف: پوشه E:\\Ai_model\\Ai_Soft\\ChaterBox\\%ROOT% اشتباهاً قبلاً ساخته شده و می‌توانید بدون هیچ خطری حذفش کنید.',
+        ],
+      },
+      {
+        heading: '۳) روش پیشنهادی اجرا بدون کپی و بدون آسیب به نسخه قبلی (با Link_Existing_ChaterBox.bat)',
+        body: 'کافی است نسخه جدید «دانلود بسته ویندوز (ZIP)» را از نوار بالای همین برنامه دانلود و در یک پوشه جدید (مثلاً E:\\Ai_model\\Ai_Soft\\Doble_Web_Studio) استخراج کنید و سپس ۳ فایل زیر را به ترتیب اجرا نمایید:',
+        codeBlocks: [
+          {
+            title: 'مراحل سریع اجرا در پوشه جدید با اتصال صفر-کپی به فایل‌های فعلی شما',
+            language: 'batch',
+            description: '۱. بسته ZIP جدید را در E:\\Ai_model\\Ai_Soft\\Doble_Web_Studio استخراج کنید و به ترتیب اجرا کنید:',
+            code: `:: مرحله ۱: اتصال Models, Voices, Projects, SoundEffects, Cache و Apps\\venv بدون اشغال فضای اضافه
+Link_Existing_ChaterBox.bat
+
+:: مرحله ۲: بررسی نصب بودن fastapi و uvicorn بدون تغییر در PyTorch/Chatterbox شما
+Install_Studio.bat
+
+:: مرحله ۳: اجرای سرور محلی و باز شدن خودکار استودیوی وب روی http://127.0.0.1:8000
+Start_Studio.bat`,
+          },
+          {
+            title: 'یا: پاکسازی پوشه اضافی %ROOT% در ChaterBox فعلی (اختیاری)',
+            language: 'powershell',
+            description: 'پوشه %ROOT% یک پوشه اشتباهی از اجرای قبلی است و حذف آن هیچ آسیبی به مدل‌ها یا پروژه‌ها نمی‌زند:',
+            code: `Remove-Item -LiteralPath "E:\\Ai_model\\Ai_Soft\\ChaterBox\\%ROOT%" -Recurse -Force`,
+          },
+        ],
+        tip: 'اگر فایل‌های ZIP جدید را مستقیم روی E:\\Ai_model\\Ai_Soft\\ChaterBox استخراج کرده بودید، کافی است فقط پوشه‌های WebUI، Core، Documentation و فایل‌های Scripts\\studio.py، Start_Studio.bat و Install_Studio.bat را از ZIP جدید جایگزین کنید تا خطای Not Found فوراً برطرف شود (بدون اینکه به Models، Voices، Projects یا Settings دست بخورد).',
+      },
+    ],
+  },
+  {
     id: 'manual_add',
     label: '۱. افزودن دستی مدل‌های دانلودشده',
     shortTitle: 'نصب دستی بدون دانلود مجدد',
