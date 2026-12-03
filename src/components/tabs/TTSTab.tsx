@@ -226,6 +226,7 @@ export const TTSTab: React.FC<TTSTabProps> = ({
 
     try {
       const allSamples: Float32Array[] = [];
+      let sampleRate = STUDIO_SAMPLE_RATE;
 
       for (let i = 0; i < parsedSegments.length; i++) {
         if (abortRef.current) {
@@ -247,10 +248,29 @@ export const TTSTab: React.FC<TTSTabProps> = ({
             device: settings.device,
           });
           if (remote) {
-            setOutputAudioUrl(remote.audioUrl);
-            setOutputDurationSec(remote.durationMs / 1000);
-            setProgress(Math.round(((i + 1) / parsedSegments.length) * 100));
-            continue;
+            if (parsedSegments.length === 1) {
+              setOutputAudioUrl(remote.audioUrl);
+              setOutputDurationSec(remote.durationMs / 1000);
+              setProgress(100);
+              onLog('success', 'TTS', 'تولید گفتار واقعی فارسی با مدل محلی Chatterbox Persian V2.5 انجام شد.', 'Chatterbox Persian Expressive V2.5');
+              continue;
+            }
+            try {
+              const ctx = new AudioContext();
+              const buf = await ctx.decodeAudioData(await remote.audioBlob.arrayBuffer());
+              sampleRate = buf.sampleRate;
+              allSamples.push(new Float32Array(buf.getChannelData(0)));
+              allSamples.push(new Float32Array(Math.floor(params.pause * sampleRate)));
+              URL.revokeObjectURL(remote.audioUrl);
+              await ctx.close();
+              setProgress(Math.round(((i + 1) / parsedSegments.length) * 100));
+              continue;
+            } catch {
+              setOutputAudioUrl(remote.audioUrl);
+              setOutputDurationSec(remote.durationMs / 1000);
+              setProgress(Math.round(((i + 1) / parsedSegments.length) * 100));
+              continue;
+            }
           }
         }
 
@@ -270,15 +290,15 @@ export const TTSTab: React.FC<TTSTabProps> = ({
           merged.set(chunk, offset);
           offset += chunk.length;
         }
-        const blob = encodeWavBlob([merged], STUDIO_SAMPLE_RATE);
+        const blob = encodeWavBlob([merged], sampleRate);
         const url = URL.createObjectURL(blob);
         setOutputAudioUrl(url);
-        setOutputDurationSec(Number((totalLen / STUDIO_SAMPLE_RATE).toFixed(2)));
+        setOutputDurationSec(Number((totalLen / sampleRate).toFixed(2)));
         onLog(
           'success',
           'TTS',
-          `تولید گفتار چندگوینده (${parsedSegments.length} بخش · ${(totalLen / STUDIO_SAMPLE_RATE).toFixed(1)} ثانیه · 24000Hz WAV) با موفقیت انجام شد.`,
-          backendConnected ? 'Chatterbox Persian Expressive V2.5' : 'Browser Offline 24kHz Engine'
+          `تولید گفتار چندگوینده (${parsedSegments.length} بخش · ${(totalLen / sampleRate).toFixed(1)} ثانیه · ${sampleRate}Hz WAV) با موفقیت انجام شد.`,
+          backendConnected && !settings.preferOfflineBrowser ? 'Chatterbox Persian Expressive V2.5' : 'Browser Offline 24kHz Engine'
         );
       }
     } catch (err) {

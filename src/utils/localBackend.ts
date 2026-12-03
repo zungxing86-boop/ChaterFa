@@ -72,6 +72,35 @@ export async function probeLocalWindowsBackend(baseUrl: string): Promise<Backend
   }
 }
 
+export interface LocalScannedModel {
+  id: string;
+  name_fa: string;
+  path: string;
+  installed: boolean;
+  missing_files: string[];
+  file_count: number;
+  size_mb: number;
+}
+
+export async function scanLocalModels(baseUrl: string): Promise<LocalScannedModel[] | null> {
+  const cleanUrl = baseUrl.replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2000);
+  try {
+    const res = await fetch(`${cleanUrl}/api/models/scan`, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return Array.isArray(data.models) ? (data.models as LocalScannedModel[]) : null;
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
 export async function callLocalBackendTTS(
   baseUrl: string,
   payload: {
@@ -80,10 +109,10 @@ export async function callLocalBackendTTS(
     params: Record<string, number>;
     device: 'cuda' | 'cpu';
   }
-): Promise<{ audioUrl: string; durationMs: number } | null> {
+): Promise<{ audioUrl: string; audioBlob: Blob; durationMs: number } | null> {
   const cleanUrl = baseUrl.replace(/\/+$/, '');
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const timer = setTimeout(() => controller.abort(), 90000);
   try {
     const res = await fetch(`${cleanUrl}/api/tts/generate`, {
       method: 'POST',
@@ -96,7 +125,7 @@ export async function callLocalBackendTTS(
     const blob = await res.blob();
     const audioUrl = URL.createObjectURL(blob);
     const durHeader = res.headers.get('X-Audio-Duration-Ms');
-    return { audioUrl, durationMs: durHeader ? Number(durHeader) : 3000 };
+    return { audioUrl, audioBlob: blob, durationMs: durHeader ? Number(durHeader) : 3000 };
   } catch {
     clearTimeout(timer);
     return null;
@@ -116,3 +145,4 @@ export async function triggerLocalOpenFolder(baseUrl: string, relativePath: stri
     return false;
   }
 }
+

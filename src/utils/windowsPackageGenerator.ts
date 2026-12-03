@@ -402,7 +402,7 @@ MODEL_CHECKS = [
 
 @app.get("/", response_class=HTMLResponse)
 def serve_home():
-    """Serves built WebUI/dist/index.html if present, else built-in offline WebUI/index.html."""
+    """Serves exact built 18-tab React Studio UI (WebUI/dist/index.html) when present."""
     dist_index = STUDIO_ROOT / "WebUI" / "dist" / "index.html"
     if dist_index.exists():
         return FileResponse(str(dist_index), media_type="text/html; charset=utf-8")
@@ -412,8 +412,7 @@ def serve_home():
     return HTMLResponse(
         "<html dir='rtl'><body style='font-family:Tahoma;padding:24px'>"
         "<h2>سرور محلی دوبله فعال است ✓</h2>"
-        "<p>فایل <code>WebUI/index.html</code> یافت نشد. بسته ZIP جدید را استخراج کنید تا رابط کاربری آفلاین نمایش داده شود.</p>"
-        "<p><a href='/api/health'>بررسی وضعیت سیستم (/api/health)</a> | <a href='/guide'>راهنمای جامع (/guide)</a></p>"
+        "<p>فایل <code>WebUI/dist/index.html</code> یافت نشد. بسته ZIP جدید را استخراج کنید.</p>"
         "</body></html>"
     )
 
@@ -628,6 +627,25 @@ def generate_tts(req: TTSRequest):
             vp = safe_resolve_under_root(req.voice_path)
             if vp.exists():
                 audio_prompt = str(vp)
+        elif req.actorId:
+            # Automatically resolve Actor01..Actor06 or custom actorId to Voices/*.mp3|wav or Voices/<id>/References/*
+            candidates = [
+                VOICES_DIR / f"{req.actorId}.wav",
+                VOICES_DIR / f"{req.actorId}.mp3",
+                VOICES_DIR / f"{req.actorId}.flac",
+            ]
+            for c in candidates:
+                if c.exists():
+                    audio_prompt = str(c)
+                    break
+            if not audio_prompt:
+                ref_dir = VOICES_DIR / req.actorId / "References"
+                if ref_dir.exists():
+                    for ext in ("*.wav", "*.mp3", "*.flac"):
+                        found = sorted(ref_dir.glob(ext))
+                        if found:
+                            audio_prompt = str(found[0])
+                            break
 
         kwargs: Dict[str, Any] = {
             "text": text,
@@ -681,6 +699,26 @@ def open_folder(req: OpenFolderRequest):
         return {"ok": True, "path": str(target)}
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/{filename}")
+def serve_dist_static_file(filename: str):
+    allowed = {
+        "icon.svg",
+        "apple-touch-icon.png",
+        "pwa-192x192.png",
+        "pwa-512x512.png",
+        "pwa-maskable-512x512.png",
+        "manifest.webmanifest",
+    }
+    if filename in allowed:
+        target = STUDIO_ROOT / "WebUI" / "dist" / filename
+        if target.exists() and target.is_file():
+            media_type, _ = mimetypes.guess_type(str(target))
+            return FileResponse(str(target), media_type=media_type or "application/octet-stream")
+        if filename == "manifest.webmanifest":
+            return {"name": "دوبله — صدای ارزشمند", "short_name": "دوبله", "start_url": "/", "display": "standalone"}
+    raise HTTPException(status_code=404, detail="Not Found")
 
 
 if __name__ == "__main__":
@@ -811,6 +849,30 @@ export async function downloadWindowsOfflineStudioZip(
 
   // Include standalone offline comprehensive Persian HTML5 web guide
   root.file('Documentation/Doble_Comprehensive_Guide_FA.html', buildStandaloneOfflineGuideHtml());
+
+  // Pack the exact compiled 18-tab React Studio UI into WebUI/dist/ so http://127.0.0.1:8000 matches preview 1:1
+  try {
+    const manifestRes = await fetch('/local-webui/webui-manifest.json');
+    if (manifestRes.ok) {
+      const manifest = (await manifestRes.json()) as { files?: string[] };
+      const files = Array.isArray(manifest.files) ? manifest.files : [];
+      await Promise.all(
+        files.map(async (relPath) => {
+          try {
+            const fileRes = await fetch(`/local-webui/${relPath}`);
+            if (fileRes.ok) {
+              const buf = await fileRes.arrayBuffer();
+              root.file(`WebUI/dist/${relPath}`, buf);
+            }
+          } catch {
+            // skip single file fetch error
+          }
+        })
+      );
+    }
+  } catch {
+    // WebUI/index.html remains as backup fallback
+  }
 
   const blob = await zip.generateAsync({ type: 'blob' });
   const url = URL.createObjectURL(blob);

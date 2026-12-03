@@ -43,7 +43,7 @@ import {
   DEFAULT_TTS_PARAMS,
   DEFAULT_VOICE_ACTORS,
 } from './data/studioDefaults';
-import { DEFAULT_OFFLINE_HEALTH, probeLocalWindowsBackend } from './utils/localBackend';
+import { DEFAULT_OFFLINE_HEALTH, probeLocalWindowsBackend, scanLocalModels } from './utils/localBackend';
 import { downloadWindowsOfflineStudioZip } from './utils/windowsPackageGenerator';
 import { StudioBanner, StudioLogo } from './components/BrandVisuals';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
@@ -231,6 +231,27 @@ export default function App() {
     setIsProbing(true);
     const info = await probeLocalWindowsBackend(settings.localBackendUrl);
     setHealth(info);
+    if (info.connected) {
+      const scanned = await scanLocalModels(settings.localBackendUrl);
+      if (scanned) {
+        setModels((prev) =>
+          prev.map((m) => {
+            const found = scanned.find((s) => s.id === m.id);
+            if (!found) return m;
+            return {
+              ...m,
+              status: found.installed ? 'installed' : 'not_installed',
+              downloadProgress: found.installed ? 100 : 0,
+              healthMessage: found.installed
+                ? `نصب‌شده و سالم در مسیر محلی (${found.size_mb} MB · ${found.file_count} فایل)`
+                : found.size_mb > 0
+                ? `ناقص: فایل‌های ${found.missing_files.join(', ')} یافت نشد`
+                : 'فایل‌های مدل در مسیر محلی یافت نشد',
+            };
+          })
+        );
+      }
+    }
     setIsProbing(false);
   };
 
